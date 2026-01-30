@@ -27,13 +27,16 @@ pub fn ItemsPerPage(route_path: ReadSignal<String>) -> Element {
         if pagination() != Pagination::from(route_string.clone()) {
             pagination.set(Pagination::from(route_string.clone()));
         }
+        spawn(async move {
+            let _ = crate::auth::update_per_page_amount(amount as u32).await;
+        });
     };
     rsx! {
         div {
-            label { class: "text-gray-700 px-1", r#for: "articlesPerPage", "Items Per Page" }
+            label { class: "text-gray-700 dark:text-gray-300 px-1", r#for: "articlesPerPage", "Items Per Page" }
             select {
                 id: "articlesPerPage",
-                class: "focus:shadow-outline rounded border px-1 py-1 leading-tight text-gray-700 shadow focus:outline-none",
+                class: "focus:shadow-outline rounded border dark:border-gray-600 px-1 py-1 leading-tight text-gray-700 dark:text-gray-200 dark:bg-gray-700 shadow focus:outline-none",
                 onchange: on_change,
                 option { id: "1", selected: page_amount().0 == 1, value: "1", "  1" }
                 option { id: "5", selected: page_amount().0 == 5, value: "5", "  5" }

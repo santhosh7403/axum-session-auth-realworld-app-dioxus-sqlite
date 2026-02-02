@@ -7,19 +7,17 @@ use dioxus::events::FormEvent;
 use dioxus::router::root_router;
 use dioxus::{document, prelude::*};
 
-#[cfg(feature = "server")]
-use dioxus::fullstack::{Cookie, TypedHeader};
-
 #[component]
 pub fn Home() -> Element {
     let mut logged_user = use_context::<Signal<crate::LoggedInUser>>();
+
     let _ = use_resource(move || async move {
         match crate::auth::current_user().await {
             Ok(res_user) => {
                 logged_user.set(crate::LoggedInUser(res_user));
             }
-            Err(err) => {
-                tracing::error!("Error returned while current_user : {}", err.to_string());
+            Err(_) => {
+                logged_user.set(crate::LoggedInUser(None));
             }
         }
     });
@@ -36,6 +34,7 @@ pub fn Home() -> Element {
 pub fn HomePage(logged_user: Option<User>, route_path: ReadSignal<String>) -> Element {
     let pagination = use_context::<Signal<Pagination>>();
     let search_window = use_context::<Signal<SearchWindow>>();
+
     let search_string_input = use_signal(|| String::new());
     let hide_all = use_signal(|| false);
 
@@ -149,7 +148,7 @@ fn SearchArticle(search_string_input: Signal<String>, hide_all: Signal<bool>) ->
 
 use crate::models::article::Article;
 
-#[post("/api/home_articles",header: TypedHeader<Cookie>)]
+#[post("/api/home_articles", auth: crate::auth::Session)]
 pub async fn home_articles(
     page: i64,
     amount: i64,
@@ -158,7 +157,9 @@ pub async fn home_articles(
 ) -> Result<Vec<Article>, ServerFnError> {
     dioxus_logger::tracing::info!("Starting home_articles");
 
-    Ok(Article::for_home_page(page, amount, tag, my_feed, header)
+    let user_id = auth.current_user.map(|u| u.id);
+
+    Ok(Article::for_home_page(page, amount, tag, my_feed, user_id)
         .await
         .map_err(|x| {
             tracing::error!("problem while fetching home articles: {x:?}");
@@ -362,7 +363,11 @@ fn TagList() -> Element {
                                 button {
                                     class: format!(
                                         "rounded px-1 py-0.5 hover:bg-green-300 dark:hover:bg-green-700 text-gray-800 dark:text-gray-200 cursor-pointer {}",
-                                        if tag == &tag_elected { "bg-green-200 dark:bg-green-800" } else { "bg-gray-200 dark:bg-gray-700" },
+                                        if tag == &tag_elected {
+                                            "bg-green-200 dark:bg-green-800"
+                                        } else {
+                                            "bg-gray-200 dark:bg-gray-700"
+                                        },
                                     ),
                                     {tag.clone()}
                                 }

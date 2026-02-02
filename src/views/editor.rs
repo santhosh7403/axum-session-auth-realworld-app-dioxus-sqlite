@@ -1,8 +1,5 @@
 use dioxus::prelude::*;
 
-#[cfg(feature = "server")]
-use dioxus::fullstack::{Cookie, TypedHeader};
-
 #[derive(serde::Deserialize, Clone, serde::Serialize)]
 pub enum EditorResponse {
     ValidationError(String),
@@ -60,7 +57,7 @@ fn validate_article(
 #[cfg(feature = "server")]
 #[tracing::instrument]
 async fn update_article(
-    author: String,
+    author_id: i64,
     slug: String,
     article: ArticleUpdate,
 ) -> Result<String, sqlx::Error> {
@@ -69,12 +66,12 @@ async fn update_article(
     let (rows_affected, slug) = if !slug.is_empty() {
         (
             sqlx::query!(
-                "UPDATE Articles SET title=$1, description=$2, body=$3 WHERE slug=$4 and author=$5",
+                "UPDATE Articles SET title=$1, description=$2, body=$3 WHERE slug=$4 and author_id=$5",
                 article.title,
                 article.description,
                 article.body,
                 slug,
-                author,
+                author_id,
             )
             .execute(transaction.as_mut())
             .await?
@@ -84,12 +81,12 @@ async fn update_article(
     } else {
         let slug = uuid::Uuid::now_v7().to_string();
         (sqlx::query!(
-            "INSERT INTO Articles(slug, title, description, body, author) VALUES ($1, $2, $3, $4, $5)",
+            "INSERT INTO Articles(slug, title, description, body, author_id) VALUES ($1, $2, $3, $4, $5)",
             slug,
             article.title,
             article.description,
             article.body,
-            author
+            author_id
         )
         .execute(transaction.as_mut())
         .await?.rows_affected(),
@@ -119,7 +116,7 @@ async fn update_article(
 }
 
 #[tracing::instrument]
-#[post("/api/editor_action", header: TypedHeader<Cookie>)]
+#[post("/api/editor_action", auth: crate::auth::Session)]
 pub async fn editor_action(
     title: String,
     description: String,
@@ -127,7 +124,7 @@ pub async fn editor_action(
     tag_list: String,
     slug: String,
 ) -> Result<EditorResponse, ServerFnError> {
-    let Some(author) = crate::auth::get_username_from_cookie(header) else {
+    let Some(user) = auth.current_user else {
         return Ok(EditorResponse::AuthError(
             "you should be authenticated".to_string(),
         ));
@@ -136,9 +133,8 @@ pub async fn editor_action(
         Ok(x) => x,
         Err(x) => return Ok(EditorResponse::ValidationError(x)),
     };
-    match update_article(author, slug, article).await {
+    match update_article(user.id, slug, article).await {
         Ok(x) => {
-            // crate::server_fn::redirect::call_redirect_hook("/article/{x}");
             let _ = dioxus_fullstack::Redirect::to("/article/{x}");
 
             Ok(EditorResponse::Successful(x))
@@ -152,26 +148,31 @@ pub async fn editor_action(
 
 #[component]
 pub fn Editor(slug: String) -> Element {
-    let nav = navigator();
-    let mut editor_status = use_signal(|| "".to_string());
-    let mut edit_article = use_signal(|| super::article::ArticleDetailed::default());
+    let mut article = use_signal(|| super::article::ArticleDetailed::default());
 
-    if !slug.is_empty() {
-        let _ = use_resource(move || {
-            let value = slug.clone();
-            async move {
-                match super::article::get_article(value).await {
-                    Ok(res) => {
-                        edit_article.set(res);
-                    }
-
-                    Err(err) => {
-                        tracing::error!("Error returned while get_article : {}", err.to_string());
-                    }
+    let _ = use_resource(move || {
+        let value = slug.clone();
+        async move {
+            match super::article::get_article(value).await {
+                Ok(res) => {
+                    article.set(res);
+                }
+                Err(err) => {
+                    tracing::error!("Error returned while get_article : {}", err.to_string());
                 }
             }
-        });
+        }
+    });
+
+    rsx! {
+        ArticleEditor { article }
     }
+}
+
+#[component]
+pub fn ArticleEditor(article: Signal<super::article::ArticleDetailed>) -> Element {
+    let nav = navigator();
+    let mut editor_status = use_signal(|| "".to_string());
 
     let on_submit = move |evt: FormEvent| async move {
         evt.prevent_default();
@@ -205,7 +206,7 @@ pub fn Editor(slug: String) -> Element {
             _ => String::new(),
         };
 
-        let res = editor_action(title, description, body, tags, edit_article().article.slug).await;
+        let res = editor_action(title, description, body, tags, article().article.slug).await;
 
         match res {
             Ok(EditorResponse::Successful(_)) => {
@@ -237,7 +238,7 @@ pub fn Editor(slug: String) -> Element {
                                 class: "shadow appearance-none border dark:border-gray-600 rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 dark:bg-gray-700 leading-tight focus:ring",
                                 placeholder: "Article Title",
                                 minlength: TITLE_MIN_LENGTH,
-                                value: edit_article().article.title,
+                                value: article().article.title,
                             }
                         }
                         div { class: "mb-5",
@@ -247,7 +248,7 @@ pub fn Editor(slug: String) -> Element {
                                 class: "shadow appearance-none border dark:border-gray-600 rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 dark:bg-gray-700 leading-tight focus:ring",
                                 placeholder: "What's this article about?",
                                 minlength: DESCRIPTION_MIN_LENGTH,
-                                value: edit_article().article.description,
+                                value: article().article.description,
                             }
                         }
                         div { class: "mb-5",
@@ -257,7 +258,7 @@ pub fn Editor(slug: String) -> Element {
                                 class: "shadow appearance-none border dark:border-gray-600 rounded w-full py-2 px-3 text-gray-700 dark:text-gray-200 dark:bg-gray-700 leading-tight focus:ring",
                                 placeholder: "Write your article (in markdown)",
                                 minlength: BODY_MIN_LENGTH,
-                                value: edit_article().article.body,
+                                value: article().article.body,
                             }
                         }
                         div { class: "mb-5",
@@ -266,7 +267,7 @@ pub fn Editor(slug: String) -> Element {
                                 name: "tag_list",
                                 placeholder: "Enter tags(space separated)",
                                 r#type: "text",
-                                value: edit_article().article.tag_list.join(" "),
+                                value: article().article.tag_list.join(" "),
                             }
                         }
 

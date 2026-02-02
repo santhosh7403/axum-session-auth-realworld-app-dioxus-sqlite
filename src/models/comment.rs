@@ -12,13 +12,13 @@ impl Comment {
     #[cfg(feature = "server")]
     pub async fn insert(
         article: String,
-        username: String,
+        user_id: i64,
         body: String,
     ) -> Result<sqlx::sqlite::SqliteQueryResult, sqlx::Error> {
         sqlx::query!(
-            "INSERT INTO Comments(article, username, body) VALUES ($1, $2, $3)",
+            "INSERT INTO Comments(article, user_id, body) VALUES ($1, $2, $3)",
             article,
-            username,
+            user_id,
             body
         )
         .execute(crate::database::server::get_db())
@@ -29,8 +29,8 @@ impl Comment {
     pub async fn get_all(article: String) -> Result<Vec<Self>, sqlx::Error> {
         sqlx::query!(
             "
-        SELECT c.*, u.image FROM Comments as c
-            JOIN Users as u ON u.username=c.username
+        SELECT c.id, c.article, c.body, c.created_at, u.username, u.image FROM Comments as c
+            JOIN Users as u ON u.id=c.user_id
         WHERE c.article=$1
         ORDER BY c.created_at",
             article
@@ -50,10 +50,14 @@ impl Comment {
     #[cfg(feature = "server")]
     pub async fn delete(
         id: i32,
-        user: String,
+        user_id: i64,
     ) -> Result<sqlx::sqlite::SqliteQueryResult, sqlx::Error> {
-        sqlx::query!("DELETE FROM Comments WHERE id=$1 and username=$2", id, user)
-            .execute(crate::database::server::get_db())
-            .await
+        sqlx::query!(
+            "DELETE FROM Comments WHERE id=$1 and user_id=$2",
+            id,
+            user_id
+        )
+        .execute(crate::database::server::get_db())
+        .await
     }
 }

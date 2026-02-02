@@ -2,12 +2,10 @@ use crate::{
     components::{ArticlePreviewList, ItemsPerPage, PrevNextButton},
     models::Pagination,
 };
-#[cfg(feature = "server")]
-use dioxus::fullstack::{Cookie, TypedHeader};
 use dioxus::{document, prelude::*, router::root_router};
 
 #[tracing::instrument]
-#[post("/api/profile_articles", header: TypedHeader<Cookie>)]
+#[post("/api/profile_articles", auth: crate::auth::Session)]
 pub async fn profile_articles(
     username: String,
     favourites: bool,
@@ -17,7 +15,9 @@ pub async fn profile_articles(
     let page = i64::from(page);
     let amount = i64::from(amount);
 
-    crate::models::Article::for_user_profile_home(username, favourites, page, amount, header)
+    let user_id = auth.current_user.map(|u| u.id);
+
+    crate::models::Article::for_user_profile_home(username, favourites, page, amount, user_id)
         .await
         .map_err(|x| {
             let err = format!("Error while getting user_profile articles: {x:?}");
@@ -35,8 +35,8 @@ pub fn Profile(profile_user: ReadSignal<String>) -> Element {
             Ok(res_user) => {
                 logged_user.set(crate::LoggedInUser(res_user));
             }
-            Err(err) => {
-                tracing::error!("Error returned while current_user : {}", err.to_string());
+            Err(_) => {
+                logged_user.set(crate::LoggedInUser(None));
             }
         }
     });
@@ -56,6 +56,7 @@ pub fn Profile(profile_user: ReadSignal<String>) -> Element {
 #[component]
 pub fn ProfilePage(profile_user: ReadSignal<String>, route_path: ReadSignal<String>) -> Element {
     let pagination = use_context::<Signal<Pagination>>();
+
     let logged_user = use_context::<Signal<crate::LoggedInUser>>();
 
     let articles_resource = use_resource(move || async move {
@@ -104,10 +105,11 @@ pub fn ProfilePage(profile_user: ReadSignal<String>, route_path: ReadSignal<Stri
 
 #[component]
 fn BackToHome() -> Element {
+    let mut pagination = use_context::<Signal<Pagination>>();
+    let page_amount = use_context::<Signal<crate::PageAmount>>();
+
     let on_click = move |_| {
         let nav = navigator();
-        let mut pagination = use_context::<Signal<Pagination>>();
-        let page_amount = use_context::<Signal<crate::PageAmount>>();
         let pagination_string = pagination()
             .set_amount(page_amount().0)
             .set_my_feed(false)
@@ -274,12 +276,12 @@ fn UserInfo(user: ReadSignal<String>) -> Element {
 
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
 pub struct UserProfileModel {
-    user: crate::models::User,
-    following: Option<bool>,
+    pub user: crate::models::User,
+    pub following: Option<bool>,
 }
 
 #[tracing::instrument]
-#[post("/api/user_profile", header: TypedHeader<Cookie>)]
+#[post("/api/user_profile", auth: crate::auth::Session)]
 pub async fn user_profile(username: String) -> Result<UserProfileModel, ServerFnError> {
     let user = crate::models::User::get(username.clone())
         .await
@@ -290,13 +292,13 @@ pub async fn user_profile(username: String) -> Result<UserProfileModel, ServerFn
         })?;
     let mut following = None;
 
-    if let Some(logged_user) = crate::auth::get_username_from_cookie(header) {
+    if let Some(logged_user) = auth.current_user {
         let count: i64 = sqlx::query_scalar!(
             "
-            Select count(*) from Follows where follower=$2 and influencer=$1
+            Select count(*) from Follows where follower_id=$2 and influencer_id=$1
             ",
-            username,
-            logged_user
+            user.id,
+            logged_user.id
         )
         .fetch_one(crate::database::server::get_db())
         .await

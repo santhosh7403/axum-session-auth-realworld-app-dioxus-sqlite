@@ -11,67 +11,14 @@ struct EmailCredentials {
     smtp_server: String,
 }
 
-#[cfg(feature = "server")]
-static EMAIL_CREDS: std::sync::OnceLock<EmailCredentials> = std::sync::OnceLock::new();
+// #[cfg(feature = "server")]
+// static EMAIL_CREDS: std::sync::OnceLock<EmailCredentials> = std::sync::OnceLock::new();
 
 #[tracing::instrument]
-#[post("/api/reset_password_1", headers: dioxus::fullstack::HeaderMap)]
+#[post("/api/reset_password_1")]
 pub async fn reset_password_1(email: String) -> Result<String, ServerFnError> {
-    if let Err(x) = crate::models::User::get_email(email.clone()).await {
-        let err = format!("Bad email ID: Provided email not found.");
-        tracing::error!("{err} {x:?} ");
-        return Err(ServerFnError::new(err));
-    } else {
-        let creds = EMAIL_CREDS.get_or_init(|| EmailCredentials {
-            email: env::var("MAILER_EMAIL").unwrap(),
-            passwd: env::var("MAILER_PASSWD").unwrap(),
-            smtp_server: env::var("MAILER_SMTP_SERVER").unwrap(),
-        });
-        // dioxus::logger::tracing::info!("the header is {headers:?}");
-        let host = headers.get("host").unwrap().to_str().unwrap();
-        let scheme = if cfg!(debug_assertions) {
-            "http"
-        } else {
-            "https"
-        };
-        let token = crate::auth::encode_token(crate::auth::TokenClaims {
-            sub: email.clone(),
-            exp: (sqlx::types::chrono::Utc::now().timestamp() as usize) + 3_600,
-        })
-        .unwrap();
-        let uri = format!(
-            "{}://{}/reset_password?token={}",
-            scheme,
-            host.to_owned(),
-            token
-        );
-        // Build a simple multipart message
-        let message = mail_send::mail_builder::MessageBuilder::new()
-            .from(("Realworld Dioxus", creds.email.as_str()))
-            .to(vec![("You", email.as_str())])
-            .subject("Your password reset from realworld leptos")
-            .text_body(format!(
-                "You can reset your password accessing the following link: {uri}"
-            ));
-
-        // Connect to the SMTP submissions port, upgrade to TLS and
-        // authenticate using the provided credentials.
-        dioxus::logger::tracing::info!("The email is {:?}", message);
-
-        // ********* UNCOMMENT IF NEEDED *********
-        // if smtp available, then uncomment below mail send part. Else use above logging to get a reset link to test
-        // Incorrect smtp may cause the thread to panic after multiple attempts
-
-        // mail_send::SmtpClientBuilder::new(creds.smtp_server.as_str(), 587)
-        //     .implicit_tls(false)
-        //     .credentials((creds.email.as_str(), creds.passwd.as_str()))
-        //     .connect()
-        //     .await?
-        //     .send(message)
-        //     .await?
-    }
-    return Ok(String::from(
-        "Email sent. Check email and click the reset url link inside.",
+    return Err(ServerFnError::new(
+        "Password reset is temporarily disabled.",
     ));
 }
 
@@ -82,37 +29,9 @@ pub async fn reset_password_2(
     password: String,
     confirm: String,
 ) -> Result<String, ServerFnError> {
-    if !(password == confirm) {
-        return Err(ServerFnError::new(
-            "Passwords do not match, please retry!".to_string(),
-        ));
-    }
-    let Ok(claims) = crate::auth::decode_token(token.as_str()) else {
-        tracing::info!("Invalid token provided");
-        return Err(ServerFnError::new("Invalid token provided!".to_string()));
-    };
-    let email = claims.claims.sub;
-    let Ok(user) = crate::models::User::get_email(email.clone()).await else {
-        tracing::info!("User does not exist");
-        return Err(ServerFnError::new("User does not exist!".to_string()));
-    };
-    match user.set_password(password) {
-        Ok(u) => {
-            if let Err(error) = u.update().await {
-                tracing::error!(email, ?error, "error while resetting the password");
-                return Err(ServerFnError::new(error.to_string()));
-            } else {
-                // A real password reset would have a list of issued tokens and invalidation over
-                // the used ones. As this would grow much bigger in complexity, I prefer to write
-                // down this security vulnerability and left it simple :)
-                // message = String::from("Password successfully reset, please, proceed to login");
-                return Ok("Password successfully changed, please, proceed to login".to_string());
-            }
-        }
-        Err(x) => {
-            return Err(ServerFnError::new(x));
-        }
-    }
+    return Err(ServerFnError::new(
+        "Password reset is temporarily disabled.",
+    ));
 }
 
 #[component]
@@ -122,6 +41,7 @@ pub fn ResetPasswd(token: ReadSignal<String>) -> Element {
     let mut email = use_signal(|| String::new());
     let mut passwd = use_signal(|| String::new());
     let mut confirm_passwd = use_signal(|| String::new());
+    let mut logged_user = use_context::<Signal<LoggedInUser>>();
 
     let on_click = move |_| async move {
         if token().is_empty() {
@@ -136,7 +56,6 @@ pub fn ResetPasswd(token: ReadSignal<String>) -> Element {
                 Ok(msg) => {
                     let _ = logout().await;
                     reset_status.set(msg);
-                    let mut logged_user = use_context::<Signal<LoggedInUser>>();
                     logged_user.set(LoggedInUser(None));
                     let nav = navigator();
                     nav.replace(crate::Route::Login {});

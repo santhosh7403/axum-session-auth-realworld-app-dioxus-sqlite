@@ -1,8 +1,5 @@
 use dioxus::{document, prelude::*};
 
-#[cfg(feature = "server")]
-use dioxus::fullstack::{Cookie, TypedHeader};
-
 use crate::{auth::logout, LoggedInUser};
 use serde::{Deserialize, Serialize};
 
@@ -14,7 +11,7 @@ pub enum SettingsUpdateError {
 }
 
 #[tracing::instrument]
-#[post("/api/settings_update", header: TypedHeader<Cookie>)]
+#[post("/api/settings_update", auth: crate::auth::Session)]
 pub async fn settings_update(
     image: String,
     bio: String,
@@ -22,8 +19,13 @@ pub async fn settings_update(
     password: String,
     confirm_password: String,
 ) -> Result<SettingsUpdateError, ServerFnError> {
-    let user = get_user(header).await?;
-    let username = user.username();
+    let Some(user) = auth.current_user else {
+        return Err(ServerFnError::new(
+            "You need to be authenticated".to_string(),
+        ));
+    };
+
+    let username = user.username.clone();
     let user = match update_user_validation(user, image, bio, email, password, &confirm_password) {
         Ok(x) => x,
         Err(x) => return Ok(x),
@@ -67,24 +69,10 @@ fn update_user_validation(
         .map_err(SettingsUpdateError::ValidationError)
 }
 
-#[cfg(feature = "server")]
-async fn get_user(header: TypedHeader<Cookie>) -> Result<crate::models::User, ServerFnError> {
-    let Some(username) = crate::auth::get_username_from_cookie(header) else {
-        return Err(ServerFnError::new(
-            "You need to be authenticated".to_string(),
-        ));
-    };
-
-    crate::models::User::get(username).await.map_err(|x| {
-        let err = x.to_string();
-        tracing::error!("problem while getting the user {err}");
-        ServerFnError::new(err)
-    })
-}
-
-#[get("/api/settings_get", header: TypedHeader<Cookie>)]
+#[get("/api/settings_get", auth: crate::auth::Session)]
 pub async fn settings_get() -> Result<crate::models::User, ServerFnError> {
-    get_user(header).await
+    auth.current_user
+        .ok_or(ServerFnError::new("You need to be authenticated"))
 }
 
 #[component]
@@ -101,6 +89,7 @@ pub fn Settings() -> Element {
     let mut passwd = use_signal(|| String::new());
     let mut confirm_passwd = use_signal(|| String::new());
     let mut is_passwd_change = use_signal(|| false);
+    let mut logged_user = use_context::<Signal<LoggedInUser>>();
 
     let mut settings_fut = use_resource(move || async move {
         match settings_get().await {
@@ -148,7 +137,7 @@ pub fn Settings() -> Element {
             Ok(SettingsUpdateError::Successful) => {
                 update_status.set("Successful.".to_string());
                 if is_passwd_change() {
-                    let mut logged_user = use_context::<Signal<LoggedInUser>>();
+                    // let mut logged_user = use_context::<Signal<LoggedInUser>>();
                     logged_user.set(LoggedInUser(None));
                     let _ = logout().await;
                     let nav = navigator();

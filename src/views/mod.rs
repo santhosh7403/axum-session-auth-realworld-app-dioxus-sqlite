@@ -5,7 +5,7 @@ mod login;
 pub use login::Login;
 
 mod editor;
-pub use editor::Editor;
+pub use editor::{ArticleEditor, Editor};
 
 mod article;
 pub use article::{Article, ArticleDetailed};

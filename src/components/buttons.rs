@@ -1,15 +1,14 @@
 use crate::models::Pagination;
-#[cfg(feature = "server")]
-use dioxus::fullstack::{Cookie, TypedHeader};
+
 use dioxus::prelude::*;
 
 #[tracing::instrument]
-#[post("/api/fav_action", header: TypedHeader<Cookie>)]
+#[post("/api/fav_action", auth: crate::auth::Session)]
 pub async fn fav_action(slug: String) -> Result<bool, ServerFnError> {
-    let Some(username) = crate::auth::get_username_from_cookie(header) else {
+    let Some(user) = auth.current_user else {
         return Err(ServerFnError::new("You need to be authenticated"));
     };
-    toggle_fav(slug, username).await.map_err(|x| {
+    toggle_fav(slug, user.id).await.map_err(|x| {
         tracing::error!("problem while updating the database: {x:?}");
         ServerFnError::new("error while updating the follow")
     })
@@ -17,28 +16,28 @@ pub async fn fav_action(slug: String) -> Result<bool, ServerFnError> {
 
 #[cfg(feature = "server")]
 #[tracing::instrument]
-async fn toggle_fav(slug: String, username: String) -> Result<bool, sqlx::Error> {
+async fn toggle_fav(slug: String, user_id: i64) -> Result<bool, sqlx::Error> {
     let db = crate::database::server::get_db();
     match sqlx::query!(
-        "SELECT * FROM FavArticles WHERE article=$1 and username=$2",
+        "SELECT * FROM FavArticles WHERE article=$1 and user_id=$2",
         slug,
-        username
+        user_id
     )
     .fetch_one(db)
     .await
     {
         Ok(_) => sqlx::query!(
-            "DELETE FROM FavArticles WHERE article=$1 and username=$2",
+            "DELETE FROM FavArticles WHERE article=$1 and user_id=$2",
             slug,
-            username
+            user_id
         )
         .execute(db)
         .await
         .map(|_| false),
         Err(sqlx::error::Error::RowNotFound) => sqlx::query!(
-            "INSERT INTO FavArticles(article, username) VALUES ($1, $2)",
+            "INSERT INTO FavArticles(article, user_id) VALUES ($1, $2)",
             slug,
-            username
+            user_id
         )
         .execute(db)
         .await
@@ -143,41 +142,49 @@ pub fn ButtonFavFavourited(article_detail: ReadSignal<crate::views::ArticleDetai
 }
 
 #[tracing::instrument]
-#[post("/api/follow_action", header: TypedHeader<Cookie>)]
+#[post("/api/follow_action", auth: crate::auth::Session)]
 pub async fn follow_action(other_user: String) -> Result<bool, ServerFnError> {
-    let Some(username) = crate::auth::get_username_from_cookie(header) else {
+    let Some(current_user) = auth.current_user else {
         return Err(ServerFnError::new("You need to be authenticated"));
     };
-    toggle_follow(username, other_user).await.map_err(|x| {
-        tracing::error!("problem while updating the database: {x:?}");
-        ServerFnError::new("error while updating the follow")
-    })
+
+    let other_user_model = crate::models::User::get(other_user).await.map_err(|e| {
+        tracing::error!("Failed to get user to follow: {}", e);
+        ServerFnError::new("Failed to find user")
+    })?;
+
+    toggle_follow(current_user.id, other_user_model.id)
+        .await
+        .map_err(|x| {
+            tracing::error!("problem while updating the database: {x:?}");
+            ServerFnError::new("error while updating the follow")
+        })
 }
 
 #[cfg(feature = "server")]
 #[tracing::instrument]
-async fn toggle_follow(current: String, other: String) -> Result<bool, sqlx::Error> {
+async fn toggle_follow(current_id: i64, other_id: i64) -> Result<bool, sqlx::Error> {
     let db = crate::database::server::get_db();
     match sqlx::query!(
-        "SELECT * FROM Follows WHERE follower=$1 and influencer=$2",
-        current,
-        other
+        "SELECT * FROM Follows WHERE follower_id=$1 and influencer_id=$2",
+        current_id,
+        other_id
     )
     .fetch_one(db)
     .await
     {
         Ok(_) => sqlx::query!(
-            "DELETE FROM Follows WHERE follower=$1 and influencer=$2",
-            current,
-            other
+            "DELETE FROM Follows WHERE follower_id=$1 and influencer_id=$2",
+            current_id,
+            other_id
         )
         .execute(db)
         .await
         .map(|_| false),
         Err(sqlx::error::Error::RowNotFound) => sqlx::query!(
-            "INSERT INTO Follows(follower, influencer) VALUES ($1, $2)",
-            current,
-            other
+            "INSERT INTO Follows(follower_id, influencer_id) VALUES ($1, $2)",
+            current_id,
+            other_id
         )
         .execute(db)
         .await

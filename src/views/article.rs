@@ -1,6 +1,5 @@
 use crate::components::{AuthorUserIcon, CommentUserIcon, CurrentUserIcon};
-#[cfg(feature = "server")]
-use dioxus::fullstack::{Cookie, TypedHeader};
+
 use dioxus::prelude::*;
 
 use crate::components::ArticleMeta;
@@ -12,23 +11,26 @@ pub struct ArticleDetailed {
 }
 
 #[tracing::instrument]
-#[post("/api/get_article",  header: TypedHeader<Cookie>)]
+#[post("/api/get_article", auth: crate::auth::Session)]
 pub async fn get_article(slug: String) -> ServerFnResult<ArticleDetailed> {
+    let user_id = auth.current_user.as_ref().map(|u| u.id);
+    let logged_user = auth.current_user.clone();
+
     Ok(ArticleDetailed {
-        article: crate::models::Article::for_article(slug, header.clone())
+        article: crate::models::Article::for_article(slug, user_id)
             .await
             .map_err(|x| {
                 let err = format!("Error while getting user_profile articles: {x:?}");
                 tracing::error!("{err}");
                 ServerFnError::new("Could not retrieve articles, try again later")
             })?,
-        logged_user: crate::auth::current_user().await.unwrap(),
+        logged_user,
     })
 }
 
-#[post("/api/post_comment", header: TypedHeader<Cookie>)]
+#[post("/api/post_comment", auth: crate::auth::Session)]
 pub async fn post_comment(slug: String, body: String) -> ServerFnResult<()> {
-    let Some(logged_user) = crate::auth::get_username_from_cookie(header) else {
+    let Some(logged_user) = auth.current_user else {
         return Err(ServerFnError::ServerError {
             message: "you must be logged in".to_string(),
             code: 401,
@@ -39,14 +41,16 @@ pub async fn post_comment(slug: String, body: String) -> ServerFnResult<()> {
         });
     };
 
-    crate::models::Comment::insert(slug, logged_user, body)
+    crate::models::Comment::insert(slug, logged_user.id, body)
         .await
         .map(|_| ())
         .map_err(|x| {
             let err = format!("Error while posting a comment: {x:?}");
             tracing::error!("{err}");
             ServerFnError::new("Could not post a comment, try again later")
-        })
+        })?;
+
+    Ok(())
 }
 
 #[tracing::instrument]
@@ -60,9 +64,9 @@ pub async fn get_comments(slug: String) -> Result<Vec<crate::models::Comment>, S
 }
 
 #[tracing::instrument]
-#[post("/api/delete_comment", header: TypedHeader<Cookie>)]
+#[post("/api/delete_comment", auth: crate::auth::Session)]
 pub async fn delete_comment(id: i32) -> Result<(), ServerFnError> {
-    let Some(logged_user) = crate::auth::get_username_from_cookie(header) else {
+    let Some(logged_user) = auth.current_user else {
         return Err(ServerFnError::ServerError {
             message: "you must be logged in".to_string(),
             code: 401,
@@ -73,22 +77,17 @@ pub async fn delete_comment(id: i32) -> Result<(), ServerFnError> {
         });
     };
 
-    crate::models::Comment::delete(id, logged_user)
+    let result = crate::models::Comment::delete(id, logged_user.id)
         .await
         .map(|_| ())
         .map_err(|x| {
             let err = format!("Error while posting a comment: {x:?}");
             tracing::error!("{err}");
             ServerFnError::new("Could not delete comment, try again later")
-        })
-}
+        });
 
-// #[component]
-// pub fn SearchArticle(slug: String) -> Element {
-//     rsx! {
-//         Article { slug, force_home: Some(true) }
-//     }
-// }
+    Ok(())
+}
 
 #[component]
 pub fn Article(slug: ReadSignal<String>) -> Element {

@@ -1,5 +1,5 @@
 use crate::models::Pagination;
-use crate::PageAmount;
+use crate::{LoggedInUser, PageAmount};
 use dioxus::prelude::*;
 use dioxus::prelude::{component, rsx, Element};
 use dioxus::router::root_router;
@@ -8,6 +8,7 @@ use dioxus::router::root_router;
 pub fn ItemsPerPage(route_path: ReadSignal<String>) -> Element {
     let mut pagination = use_context::<Signal<Pagination>>();
     let mut page_amount = use_context::<Signal<crate::PageAmount>>();
+    let logged_user = use_context::<Signal<LoggedInUser>>();
 
     let nav = navigator();
 
@@ -28,7 +29,9 @@ pub fn ItemsPerPage(route_path: ReadSignal<String>) -> Element {
             pagination.set(Pagination::from(route_string.clone()));
         }
         spawn(async move {
-            let _ = crate::auth::update_per_page_amount(amount as u32).await;
+            if let Some(_user) = logged_user().0 {
+                let _ = crate::auth::update_per_page_amount(amount as u32).await;
+            }
         });
     };
     rsx! {

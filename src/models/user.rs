@@ -20,19 +20,22 @@ fn default_theme() -> String {
     "dark".to_string()
 }
 
-#[derive(Debug, Default, Deserialize, Serialize, Clone, PartialEq)]
+#[derive(Debug, Default, Deserialize, Serialize, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "server", derive(sqlx::FromRow))]
 pub struct User {
+    #[serde(default)]
+    pub id: i64,
     pub username: String,
     // #[cfg_attr(feature = "hydrate", allow(dead_code))]
     #[serde(skip_serializing)]
-    password: Option<String>,
-    email: String,
-    bio: Option<String>,
-    image: Option<String>,
+    pub password: Option<String>,
+    pub email: String,
+    pub bio: Option<String>,
+    pub image: Option<String>,
     #[serde(default = "default_per_page")]
-    per_page_amount: i64,
+    pub per_page_amount: i64,
     #[serde(default = "default_theme")]
-    theme_mode: String,
+    pub theme_mode: String,
 }
 #[cfg(feature = "server")]
 static EMAIL_REGEX: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
@@ -144,25 +147,23 @@ impl User {
 
     #[cfg(feature = "server")]
     pub async fn get(username: String) -> Result<Self, sqlx::Error> {
-        sqlx::query_as!(
-            Self,
-            "SELECT username, email, bio, image, password, per_page_amount, theme_mode FROM users WHERE username=$1",
-            username
+        sqlx::query_as::<_, Self>(
+            r#"SELECT id, username, email, bio, image, password, CAST(COALESCE(per_page_amount, 10) AS INTEGER) as per_page_amount, COALESCE(theme_mode, 'dark') as theme_mode FROM users WHERE username=$1"#,
         )
+        .bind(username)
         .fetch_one(crate::database::server::get_db())
         .await
     }
 
-    #[cfg(feature = "server")]
-    pub async fn get_email(email: String) -> Result<Self, sqlx::Error> {
-        sqlx::query_as!(
-            Self,
-            "SELECT username, email, bio, image, password, per_page_amount, theme_mode FROM users WHERE email=$1",
-            email
-        )
-        .fetch_one(crate::database::server::get_db())
-        .await
-    }
+    // #[cfg(feature = "server")]
+    // pub async fn get_email(email: String) -> Result<Self, sqlx::Error> {
+    //     sqlx::query_as::<_, Self>(
+    //         r#"SELECT id, username, email, bio, image, password, CAST(COALESCE(per_page_amount, 10) AS INTEGER) as per_page_amount, COALESCE(theme_mode, 'dark') as theme_mode FROM users WHERE email=$1"#,
+    //     )
+    //     .bind(email)
+    //     .fetch_one(crate::database::server::get_db())
+    //     .await
+    // }
 
     #[cfg(feature = "server")]
     pub async fn insert(&self) -> Result<sqlx::sqlite::SqliteQueryResult, sqlx::Error> {
@@ -247,5 +248,11 @@ WHERE username=$1",
         )
         .execute(crate::database::server::get_db())
         .await
+    }
+}
+
+impl std::fmt::Display for User {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.username)
     }
 }

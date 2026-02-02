@@ -1,8 +1,8 @@
 use super::UserPreview;
 use serde::{Deserialize, Serialize};
 
-#[cfg(feature = "server")]
-use dioxus::fullstack::{Cookie, TypedHeader};
+// #[cfg(feature = "server")]
+// use crate::auth::Session;
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
 pub struct Article {
@@ -27,9 +27,8 @@ impl Article {
         amount: i64,
         tag: String,
         my_feed: bool,
-        header: TypedHeader<Cookie>,
+        user_id: Option<i64>,
     ) -> Result<Vec<Self>, sqlx::Error> {
-        let username = crate::auth::get_username_from_cookie(header);
         let offset = page * amount;
         sqlx::query!(
             "
@@ -41,17 +40,17 @@ SELECT
     (SELECT COUNT(*) FROM FavArticles WHERE article=a.slug) as favorites_count,
     (SELECT COUNT(*) FROM comments WHERE article=a.slug) as comments_count,
     u.username, u.image,
-    EXISTS(SELECT 1 FROM FavArticles WHERE article=a.slug and username=$5) as fav,
-    EXISTS(SELECT 1 FROM Follows WHERE follower=$5 and influencer=u.username) as following,
+    EXISTS(SELECT 1 FROM FavArticles WHERE article=a.slug and user_id=$5) as fav,
+    EXISTS(SELECT 1 FROM Follows WHERE follower_id=$5 and influencer_id=u.id) as following,
     (SELECT string_agg(tag, ' ') FROM ArticleTags WHERE article = a.slug) as tag_list
 FROM Articles as a
-    JOIN Users as u ON a.author = u.username
+    JOIN Users as u ON a.author_id = u.id
 WHERE
     CASE WHEN $3!='' THEN a.slug in (SELECT distinct article FROM ArticleTags WHERE tag=$3)
     ELSE 1=1
     END
     AND
-    CASE WHEN $4 THEN u.username in (SELECT influencer FROM Follows WHERE follower=$5)
+    CASE WHEN $4 THEN u.id in (SELECT influencer_id FROM Follows WHERE follower_id=$5)
     ELSE 1=1
     END
 ORDER BY a.created_at desc
@@ -60,7 +59,7 @@ LIMIT $1 OFFSET $2",
             offset,
             tag,
             my_feed,
-            username,
+            user_id,
         )
         .map(|x| Self {
             slug: x.slug,
@@ -98,9 +97,8 @@ LIMIT $1 OFFSET $2",
         favourites: bool,
         page: i64,
         amount: i64,
-        header: TypedHeader<Cookie>,
+        user_id: Option<i64>,
     ) -> Result<Vec<Self>, sqlx::Error> {
-        let logged_user = crate::auth::get_username_from_cookie(header);
         let offset = page * amount;
         sqlx::query!(
                 "
@@ -113,20 +111,20 @@ LIMIT $1 OFFSET $2",
         u.image,
         (SELECT COUNT(*) FROM FavArticles WHERE article=a.slug) as favorites_count,
         (SELECT COUNT(*) FROM comments WHERE article=a.slug) as comments_count,
-        EXISTS(SELECT 1 FROM FavArticles WHERE article=a.slug and username=$2) as fav,
-        EXISTS(SELECT 1 FROM Follows WHERE follower=$2 and influencer=a.author) as following,
+        EXISTS(SELECT 1 FROM FavArticles WHERE article=a.slug and user_id=$2) as fav,
+        EXISTS(SELECT 1 FROM Follows WHERE follower_id=$2 and influencer_id=u.id) as following,
         (SELECT string_agg(tag, ' ') FROM ArticleTags WHERE article = a.slug) as tag_list
     FROM Articles as a
-        JOIN Users as u ON u.username = a.author
+        JOIN Users as u ON u.id = a.author_id
     WHERE
         CASE WHEN $3 THEN
-            EXISTS(SELECT fa.article, fa.username FROM FavArticles as fa WHERE fa.article=a.slug AND fa.username=$1)
-        ELSE a.author = $1
+            EXISTS(SELECT fa.article, fa.user_id FROM FavArticles as fa WHERE fa.article=a.slug AND fa.user_id=(SELECT id FROM Users WHERE username=$1))
+        ELSE u.username = $1
         END
         ORDER BY a.created_at desc
         LIMIT $4 OFFSET $5",
                 username,
-                logged_user,
+                user_id,
                 favourites,
                 amount,
                 offset,
@@ -155,11 +153,8 @@ LIMIT $1 OFFSET $2",
     }
 
     #[cfg(feature = "server")]
-    pub async fn for_article(
-        slug: String,
-        header: TypedHeader<Cookie>,
-    ) -> Result<Self, sqlx::Error> {
-        let username = crate::auth::get_username_from_cookie(header);
+    #[cfg(feature = "server")]
+    pub async fn for_article(slug: String, user_id: Option<i64>) -> Result<Self, sqlx::Error> {
         sqlx::query!(
                 r#"
         SELECT
@@ -173,14 +168,14 @@ LIMIT $1 OFFSET $2",
             (SELECT COUNT(*) FROM comments WHERE article = a.slug) as "comments_count: Option<i64>",
             u.username as username,
             u.image as image,
-            EXISTS(SELECT 1 FROM FavArticles WHERE article=a.slug and username=$2) as "fav: Option<i64>",
-            EXISTS(SELECT 1 FROM Follows WHERE follower=$2 and influencer=a.author) as "following: Option<i64>"
+            EXISTS(SELECT 1 FROM FavArticles WHERE article=a.slug and user_id=$2) as "fav: Option<i64>",
+            EXISTS(SELECT 1 FROM Follows WHERE follower_id=$2 and influencer_id=u.id) as "following: Option<i64>"
         FROM Articles a
-            JOIN Users u ON a.author = u.username
+            JOIN Users u ON a.author_id = u.id
         WHERE slug = $1
         "#,
                 slug,
-                username,
+                user_id,
             )
             .map(|x| Self {
                 slug: x.slug,
@@ -212,12 +207,12 @@ LIMIT $1 OFFSET $2",
     #[cfg(feature = "server")]
     pub async fn delete(
         slug: String,
-        author: String,
+        author_id: i64,
     ) -> Result<sqlx::sqlite::SqliteQueryResult, sqlx::Error> {
         sqlx::query!(
-            "DELETE FROM Articles WHERE slug=$1 and author=$2",
+            "DELETE FROM Articles WHERE slug=$1 and author_id=$2",
             slug,
-            author
+            author_id
         )
         .execute(crate::database::server::get_db())
         .await

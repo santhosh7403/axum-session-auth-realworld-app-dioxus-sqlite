@@ -1,13 +1,23 @@
 #[cfg(feature = "server")]
 pub mod server {
+    use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+    use sqlx::ConnectOptions;
+    use std::str::FromStr;
+
+    use tracing::log::LevelFilter;
     static DB: std::sync::OnceLock<sqlx::SqlitePool> = std::sync::OnceLock::new();
 
     async fn create_pool() -> sqlx::SqlitePool {
         let database_url =
             std::env::var("DATABASE_URL").expect("no database url found in ENV vars");
-        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+
+        let options = SqliteConnectOptions::from_str(&database_url)
+            .expect("invalid database url")
+            .create_if_missing(true)
+            .log_statements(LevelFilter::Info);
+        let pool = SqlitePoolOptions::new()
             .max_connections(8)
-            .connect(database_url.as_str())
+            .connect_with(options)
             .await
             .expect("could not connect to database");
 

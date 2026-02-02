@@ -1,8 +1,7 @@
 use crate::components::{AuthorUserIcon, ButtonFav, ButtonFavFavourited, ButtonFollow};
 use crate::models::article::Article;
 use crate::models::{Pagination, User};
-#[cfg(feature = "server")]
-use dioxus::fullstack::{Cookie, TypedHeader};
+
 use dioxus::prelude::*;
 use dioxus::router::root_router;
 
@@ -179,13 +178,13 @@ pub fn ArticleMeta(
 }
 
 #[tracing::instrument]
-#[post("/api/delete_article", header: TypedHeader<Cookie>)]
+#[post("/api/delete_article", auth: crate::auth::Session)]
 pub async fn delete_article(slug: String) -> Result<bool, ServerFnError> {
-    let Some(logged_user) = crate::auth::get_username_from_cookie(header) else {
+    let Some(logged_user) = auth.current_user else {
         return Err(ServerFnError::new("you must be logged in"));
     };
 
-    crate::models::Article::delete(slug, logged_user)
+    crate::models::Article::delete(slug, logged_user.id)
         .await
         .map(|_| true)
         .map_err(|x| {

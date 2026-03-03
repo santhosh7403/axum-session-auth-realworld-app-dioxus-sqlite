@@ -12,7 +12,7 @@ To install sqlx-cli, run the command below. This assumes you already have the Ru
 Now, from the project root folder, run the following commands to create the database and run the initialization SQL scripts located in the migrations folder.
 
 ```
-cd realworld-app-dioxus-sqlite
+cd axum-session-auth-realworld-app-dioxus-sqlite
 
 source .env
 
@@ -25,7 +25,7 @@ sqlx database setup
 Here is a quick reference for other commands available with the sqlx utility:
 
 ```
-santhosh@fedora:~/realworld-app-dioxus-sqlite$ sqlx 
+santhosh@fedora:~/axum-session-auth-realworld-app-dioxus-sqlite$ sqlx 
 Command-line utility for SQLx, the Rust SQL toolkit.
 
 Usage: sqlx [OPTIONS] <COMMAND>
@@ -41,7 +41,7 @@ Options:
       --no-dotenv  Do not automatically load `.env` files
   -h, --help       Print help
   -V, --version    Print version
-santhosh@fedora:~/realworld-app-dioxus-sqlite$ sqlx database
+santhosh@fedora:~/axum-session-auth-realworld-app-dioxus-sqlite$ sqlx database
 Group of commands for creating and dropping your database
 
 Usage: sqlx database <COMMAND>

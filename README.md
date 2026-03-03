@@ -10,19 +10,40 @@
 
 # Background
 
-A fullstack application built with [Dioxus](https://dioxuslabs.com/) and SQLite, implementing a RealWorld blog platform.
+A fullstack application built with [Dioxus](https://dioxuslabs.com/) and SQLite, implementing a RealWorld blog platform with **session-based authentication**.
 
+This repository builds upon the original [realworld-app-dioxus-sqlite](https://github.com/santhosh7403/realworld-app-dioxus-sqlite) by replacing the JWT-based authentication mechanism with a more traditional session-based approach using [axum_session](https://crates.io/crates/axum_session) and [axum_session_auth](https://crates.io/crates/axum_session_auth) crates.
 
-Some time back I published [ Leptos ](https://leptos.dev/) Rust framework based full stack demo web application as part of my Rust learning exercises. In continuation to  that, I saw an opportunity to port the same application to the [ Dioxus ](https://dioxuslabs.com/), another Rust framework, that is also one of the leading one in the Rust front-end framework [list](https://github.com/flosse/rust-web-framework-comparison?tab=readme-ov-file#frontend-frameworks-wasm). 
+## Session-Based Authentication
 
-In case anyone is interested in the above-mentioned Leptos demo app, it is available here:
-1. [ realworld-app-leptos-axum sqlite ](https://github.com/santhosh7403/realworld-app-leptos-axum-sqlite) 
-2. [ realworld-app-leptos-axum postgres ](https://github.com/santhosh7403/realworld-app-leptos-axum)
+Rather than using stateless JWT tokens, this implementation leverages server-side session management where:
+- **Session State**: User sessions are managed server-side, providing better control and security
+- **axum_session**: Handles session storage, retrieval, and lifecycle management
+- **axum_session_auth**: Provides authentication middleware and user extraction utilities
+- **Security Benefits**: Sessions can be invalidated immediately, user context is always current, and CSRF protection is naturally built-in
 
-As before, I hope this project will serve as a valuable, hands-on example for anyone considering the Dioxus framework for their own project or wanting a peek into a more real-world working example.
+This approach is particularly well-suited for traditional web applications and demonstrates an alternative to JWT for Rust web development.
 
+I started with the original Dioxus/SQLite implementation and adapted it to use session-based authentication as an exploration of different auth patterns in Rust fullstack applications.
 
-To ensure it runs in a few simple steps, backend DB is in SQLite ([a practical choice for many apps that don't require heavy write operations](https://dev.to/shayy/everyone-is-wrong-about-sqlite-4gjf) ). Interested to see it? just clone the repo and follow the instructions below.
+## Modified axum_session Version
+
+**Note**: This repository uses a **modified version** of `axum_session` and `axum_session_sqlx` to optimize database write patterns. The modification throttles frequent writes to the session table, reducing database load and improving performance. The `Cargo.toml` is configured to use this custom branch:
+
+```toml
+axum_session = { git = "https://github.com/santhosh7403/AxumSession.git", branch = "feature/throttle-db-updates", features = ["key-store"], optional = true }
+axum_session_sqlx = { git = "https://github.com/santhosh7403/AxumSession.git", branch = "feature/throttle-db-updates", features = ["sqlite"], optional = true }
+```
+
+If you prefer to use the stable version from crates.io, you can update `Cargo.toml` to:
+```toml
+axum_session = { version = "0.18", features = ["key-store"], optional = true }
+axum_session_sqlx = { version = "0.7", features = ["sqlite"], optional = true }
+```
+
+This modification is intended to be submitted as a PR to the upstream `axum_session` project.
+
+To ensure it runs in a few simple steps, the backend DB is in SQLite ([a practical choice for many apps that don't require heavy write operations](https://dev.to/shayy/everyone-is-wrong-about-sqlite-4gjf)). Interested to see it? Just clone the repo and follow the instructions below.
 
 Before proceeding, you may take a look at the screenshots here. This will give you a quick glance at the app so you can decide.
 
@@ -76,8 +97,8 @@ Primarily you will need `rust` , `dioxus-cli`, `wasm32-unknown-unknown` and stan
 Clone the repo.
 
 ```
-git clone https://github.com/santhosh7403/realworld-app-dioxus-sqlite.git
-cd realworld-app-dioxus-sqlite
+git clone https://github.com/santhosh7403/axum-session-auth-realworld-app-dioxus-sqlite.git
+cd axum-session-auth-realworld-app-dioxus-sqlite
 ```
 
 ## Database
@@ -95,10 +116,10 @@ You may now build and run the application:
 dx serve
 ```
 ```
-santhosh@fedora:~/my_github_repos/realworld-app-dioxus-sqlite$ dx serve
+santhosh@fedora:~/my_github_repos/axum-session-auth-realworld-app-dioxus-sqlite$ dx serve
 warning: Waiting for cargo-metadata...
 15:03:09 [dev] -----------------------------------------------------------------
-                Serving your app: realworld-app-dioxus-sqlite-dx-71! 🚀
+                Serving your app: axum-session-auth-realworld-app-dioxus-sqlite-dx-71! 🚀
                 • Press `ctrl+c` to exit the server
                 • Press `r` to rebuild the app
                 • Press `p` to toggle automatic rebuilds
@@ -133,7 +154,7 @@ warning: Waiting for cargo-metadata...
 ╭────────────────────────────────────────────────────────────────────────────────────────── /:more ╮
 │  App:     ━━━━━━━━━━━━━━━━━━━━━━━━━━  🎉 3.1s      Platform: Web + fullstack                     │
 │  Server:  ━━━━━━━━━━━━━━━━━━━━━━━━━━  🎉 3.1s      App features: ["web"]                         │
-│  Status:  Serving realworld-app-dioxus-sqlite 🚀   Serving at: http://127.0.0.1:8080             │
+│  Status:  Serving axum-session-auth-realworld-app-dioxus-sqlite 🚀   Serving at: http://127.0.0.1:8080             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
 ```
@@ -149,7 +170,7 @@ The application screen looks like this
 <img width="1861" height="904" alt="image" src="https://github.com/user-attachments/assets/4a6bd5ff-ff90-4746-afe6-862cdf4a3574" />
 
 
-More screenshots are [ available here ](https://github.com/santhosh7403/realworld-app-dioxus-sqlite/blob/main/App_Screenshots.md)
+More screenshots are [ available here ](https://github.com/santhosh7403/axum-session-auth-realworld-app-dioxus-sqlite/blob/main/App_Screenshots.md)
 
 
 

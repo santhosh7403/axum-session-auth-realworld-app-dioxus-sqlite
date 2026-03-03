@@ -146,9 +146,9 @@ pub async fn login(username: String, password: String) -> ServerFnResult<()> {
         // Since two user preference items like page_amount and dark mode does this immediately, hence redundant
         // auth.cache_clear_user(user.id);
 
-        // Log in the user by their ID
-        // auth.session.set_longterm(false);
-        auth.session.set_store(true);
+        // set this (auth.session.set_store(true)) if you are
+        // using SessionMode OptIn|Manual
+        // auth.session.set_store(true);
         auth.login_user(user.id);
         tracing::debug!("current_user id is: {}", user.id);
         Ok(())

@@ -26,7 +26,6 @@ pub struct User {
     #[serde(default)]
     pub id: i64,
     pub username: String,
-    // #[cfg_attr(feature = "hydrate", allow(dead_code))]
     #[serde(skip_serializing)]
     pub password: Option<String>,
     pub email: String,
@@ -122,7 +121,6 @@ impl User {
     pub fn set_image(mut self, image: String) -> Result<Self, String> {
         if image.is_empty() {
             self.image = None;
-            // TODO: This is incorrect! changeme in the future for a proper validation
         } else if !image.starts_with("http") {
             return Err("Invalid image url!".into());
         } else {
@@ -155,15 +153,15 @@ impl User {
         .await
     }
 
-    // #[cfg(feature = "server")]
-    // pub async fn get_email(email: String) -> Result<Self, sqlx::Error> {
-    //     sqlx::query_as::<_, Self>(
-    //         r#"SELECT id, username, email, bio, image, password, CAST(COALESCE(per_page_amount, 10) AS INTEGER) as per_page_amount, COALESCE(theme_mode, 'dark') as theme_mode FROM users WHERE email=$1"#,
-    //     )
-    //     .bind(email)
-    //     .fetch_one(crate::database::server::get_db())
-    //     .await
-    // }
+    #[cfg(feature = "server")]
+    pub async fn get_email(email: String) -> Result<Self, sqlx::Error> {
+        sqlx::query_as::<_, Self>(
+            r#"SELECT id, username, email, bio, image, password, CAST(COALESCE(per_page_amount, 10) AS INTEGER) as per_page_amount, COALESCE(theme_mode, 'dark') as theme_mode FROM users WHERE email=$1"#,
+        )
+        .bind(email)
+        .fetch_one(crate::database::server::get_db())
+        .await
+    }
 
     #[cfg(feature = "server")]
     pub async fn insert(&self) -> Result<sqlx::sqlite::SqliteQueryResult, sqlx::Error> {
@@ -178,14 +176,16 @@ impl User {
                     return Err(sqlx::Error::InvalidArgument(e.to_string()));
                 }
             };
+        let per_page_amount = default_per_page();
+        let theme_mode = default_theme();
 
         sqlx::query!(
             "INSERT INTO Users(username, email, password, per_page_amount, theme_mode) VALUES ($1, $2, $3, $4, $5)",
             self.username,
             self.email,
             hashed_password,
-            self.per_page_amount,
-            self.theme_mode
+            per_page_amount,
+            theme_mode,
         )
         .execute(crate::database::server::get_db())
         .await

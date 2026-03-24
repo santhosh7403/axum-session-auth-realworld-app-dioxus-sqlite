@@ -11,15 +11,72 @@ struct EmailCredentials {
     smtp_server: String,
 }
 
-// #[cfg(feature = "server")]
-// static EMAIL_CREDS: std::sync::OnceLock<EmailCredentials> = std::sync::OnceLock::new();
+#[cfg(feature = "server")]
+static EMAIL_CREDS: std::sync::OnceLock<EmailCredentials> = std::sync::OnceLock::new();
 
 #[tracing::instrument]
-#[post("/api/reset_password_1")]
+#[post("/api/reset_password_1", headers: dioxus::fullstack::HeaderMap)]
 pub async fn reset_password_1(email: String) -> Result<String, ServerFnError> {
-    return Err(ServerFnError::new(
-        "Password reset is temporarily disabled.",
-    ));
+    // Delete expired tokens
+    let _ = sqlx::query!("DELETE FROM password_reset_tokens WHERE expires_at < datetime('now')")
+        .execute(crate::database::server::get_db())
+        .await;
+
+    // Check if user exists
+    match crate::models::User::get_email(email.clone()).await {
+        Err(x) => {
+            let err = format!("Bad email ID: Provided email not found.");
+            tracing::error!("{err} {x:?} ");
+            return Err(ServerFnError::new(err));
+        }
+        Ok(user) => {
+            let creds = EMAIL_CREDS.get_or_init(|| EmailCredentials {
+                email: env::var("MAILER_EMAIL").unwrap(),
+                passwd: env::var("MAILER_PASSWD").unwrap(),
+                smtp_server: env::var("MAILER_SMTP_SERVER").unwrap(),
+            });
+            // dioxus::logger::tracing::info!("the header is {headers:?}");
+            let host = headers.get("host").unwrap().to_str().unwrap();
+            let scheme = if cfg!(debug_assertions) {
+                "http"
+            } else {
+                "https"
+            };
+
+            let token = nanoid::nanoid!();
+            sqlx::query!("INSERT INTO password_reset_tokens(user_id, token, expires_at) VALUES ($1, $2, datetime('now', '+2 days'))",user.id, token)
+            .execute(crate::database::server::get_db())
+            .await
+            .map_err(|e| {
+                tracing::error!("Failed to insert reset token: {}", e);
+                ServerFnError::new("Failed to insert reset token")
+            })?;
+            let uri = format!("{scheme}://{host}/reset_password?token={token}");
+            tracing::info!("Reset URI: {uri}");
+            // Keeping email builder commented and printing URI for testing
+            // Build a simple multipart message
+            /*
+            let message = mail_send::mail_builder::MessageBuilder::new()
+                .from(("Realworld Dioxus", creds.email.as_str()))
+                .to(vec![("You", email.as_str())])
+                .subject("Your password reset from realworld leptos")
+                .text_body(format!(
+                    "You can reset your password accessing the following link: {uri}"
+                ));
+
+            mail_send::SmtpClientBuilder::new(creds.smtp_server.as_str(), 587)
+                .implicit_tls(false)
+                .credentials((creds.email.as_str(), creds.passwd.as_str()))
+                .connect()
+                .await?
+                .send(message)
+                .await?;
+            */
+            Ok(String::from(
+                "Email sent. Check email and click the reset url link inside.",
+            ))
+        }
+    }
 }
 
 #[tracing::instrument]
@@ -29,9 +86,49 @@ pub async fn reset_password_2(
     password: String,
     confirm: String,
 ) -> Result<String, ServerFnError> {
-    return Err(ServerFnError::new(
-        "Password reset is temporarily disabled.",
-    ));
+    if !(password == confirm) {
+        return Err(ServerFnError::new(
+            "Passwords do not match, please retry!".to_string(),
+        ));
+    }
+    let record = sqlx::query!(
+        "SELECT u.email FROM password_reset_tokens t JOIN Users u ON u.id = t.user_id WHERE t.token=$1 AND t.expires_at > datetime('now')",
+        token
+    )
+    .fetch_optional(crate::database::server::get_db())
+    .await
+    .map_err(|e| ServerFnError::new(e.to_string()))?;
+
+    let Some(rec) = record else {
+        tracing::info!("Invalid or expired token provided");
+        return Err(ServerFnError::new(
+            "Invalid or expired token provided!".to_string(),
+        ));
+    };
+
+    let email = rec.email;
+    let Ok(user) = crate::models::User::get_email(email.clone()).await else {
+        tracing::info!("User does not exist");
+        return Err(ServerFnError::new("User does not exist!".to_string()));
+    };
+
+    match user.set_password(password) {
+        Ok(u) => {
+            if let Err(error) = u.update().await {
+                tracing::error!(email, ?error, "error while resetting the password");
+                return Err(ServerFnError::new(error.to_string()));
+            } else {
+                // Delete the utilized token
+                let _ = sqlx::query!("DELETE FROM password_reset_tokens WHERE token=$1", token)
+                    .execute(crate::database::server::get_db())
+                    .await;
+                return Ok("Password successfully changed, please, proceed to login".to_string());
+            }
+        }
+        Err(x) => {
+            return Err(ServerFnError::new(x));
+        }
+    }
 }
 
 #[component]

@@ -1,4 +1,4 @@
-# A near real-world Dioxus web app with SQLite backend
+# 🚀 A near real-world Dioxus web app with SQLite backend
 
 
 <p align="center">
@@ -10,7 +10,7 @@
 
 # Background
 
-A fullstack application built with [Dioxus](https://dioxuslabs.com/) and SQLite, implementing a RealWorld blog platform with **session-based authentication**.
+A full-stack application built with [Dioxus](https://dioxuslabs.com/) and SQLite, implementing a RealWorld blog platform with **session-based authentication**.
 
 This repository builds upon the original [realworld-app-dioxus-sqlite](https://github.com/santhosh7403/realworld-app-dioxus-sqlite) by replacing the JWT-based authentication mechanism with a more traditional session-based approach using [axum_session](https://crates.io/crates/axum_session) and [axum_session_auth](https://crates.io/crates/axum_session_auth) crates.
 
@@ -41,31 +41,35 @@ axum_session = { version = "0.18", features = ["key-store"], optional = true }
 axum_session_sqlx = { version = "0.7", features = ["sqlite"], optional = true }
 ```
 
-This modification is intended to be submitted as a PR to the upstream `axum_session` project.
+This modification will be submitted as a PR to the upstream `axum_session` project.
 
 To ensure it runs in a few simple steps, the backend DB is in SQLite ([a practical choice for many apps that don't require heavy write operations](https://dev.to/shayy/everyone-is-wrong-about-sqlite-4gjf)). Interested to see it? Just clone the repo and follow the instructions below.
 
 Before proceeding, you may take a look at the screenshots here. This will give you a quick glance at the app so you can decide.
 
 
-This app includes:
+## 🛠️ Key Technologies & Features
 
-- Dioxus
-- axum
-- SSR
-- sqlite
-- fts5
-- Modal Windows
-- argon2 (password encrypt)
-- uuid
-- tailwindcss
-- fontawesome icons
+This application leverages the following core technologies and features:
+
+* Dioxus
+* axum
+* SSR
+* SQLite
+* axum_session (session based auth)
+* fts5
+* Modal Windows
+* argon2 (password encrypt)
+* uuid
+* tailwindcss
+* fontawesome icons
+* nanoid (password reset token)
 
 
-# Install and run
+# ⚙️ Install and run
 
 ## Tools
-Primarily you will need `rust` , `dioxus-cli`, `wasm32-unknown-unknown` and standard system dependencies.
+To get started, you will need `rust` , `dioxus-cli`, `wasm32-unknown-unknown` and standard system dependencies.
 
 1. Install Rust compiler and `stable` toolchain.
 
@@ -75,7 +79,7 @@ Primarily you will need `rust` , `dioxus-cli`, `wasm32-unknown-unknown` and stan
     rustup toolchain install stable
     ```
 
-2. Install `wasm32-unknown-unknown` Rust target -  add the ability to compile Rust to WebAssembly
+2. Install `wasm32-unknown-unknown` Rust target -  to enable compiling Rust to WebAssembly
 
     ```
     rustup target add wasm32-unknown-unknown
@@ -86,7 +90,7 @@ Primarily you will need `rust` , `dioxus-cli`, `wasm32-unknown-unknown` and stan
     cargo install cargo-binstall
     ```
 
-4. Install `dioxus-cli` (forcing version 0.6.3, otherwise the latest stable will install). In case of any issue, Please refer [here.](https://dioxuslabs.com/learn/0.6/getting_started/#install-the-dioxus-cli)
+4. Install `dioxus-cli` (forcing version 0.6.3, otherwise the latest stable will install). If you encounter any issues, Please refer [here.](https://dioxuslabs.com/learn/0.6/getting_started/#install-the-dioxus-cli)
 
     ```
     cargo binstall dioxus-cli
@@ -107,7 +111,7 @@ Set the DATABASE_URL env variable
 ```
 source .env
 ```
-In case of any DB issue, try the additional steps in this document [ README_DATABASE.md ](https://github.com/santhosh7403/realworld-app-dioxus-sqlite/blob/main/README_DATABASE.md) to initialize, drop, or recreate database.
+If you encounter any database issues, try the additional steps in this document [ README_DATABASE.md ](https://github.com/santhosh7403/axum-session-auth-realworld-app-dioxus-sqlite/blob/main/README_DATABASE.md) to initialize, drop, or recreate database.
 
 ## Run
 
@@ -115,11 +119,14 @@ You may now build and run the application:
 ```
 dx serve
 ```
-```
+<details>
+<summary>Click to view terminal output example</summary>
+
+```bash
 santhosh@fedora:~/my_github_repos/axum-session-auth-realworld-app-dioxus-sqlite$ dx serve
 warning: Waiting for cargo-metadata...
 15:03:09 [dev] -----------------------------------------------------------------
-                Serving your app: axum-session-auth-realworld-app-dioxus-sqlite-dx-71! 🚀
+                Serving your app: axum-session-auth-realworld-app-dioxus-sqlite! 🚀
                 • Press `ctrl+c` to exit the server
                 • Press `r` to rebuild the app
                 • Press `p` to toggle automatic rebuilds
@@ -158,6 +165,8 @@ warning: Waiting for cargo-metadata...
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
 ```
+</details>
+
 # Application access
 
 
@@ -174,7 +183,7 @@ More screenshots are [ available here ](https://github.com/santhosh7403/axum-ses
 
 
 
-To showcase the app and test it out, some sample users and data are pre-populated. User names 'user1' to 'user5' are available and the password is same as the username. If you want to remove this data, you may delete the 'basedata' files inside the `./migrations` folder and setup database as explained in [DATABASE_README.md](https://github.com/santhosh7403/realworld-app-leptos-axum-sqlite/blob/main/README_DATABASE.md).
+To showcase the app and test it out, some sample users and data are pre-populated. User names 'user1' to 'user5' are available and the password is same as the username. If you want to remove this data, you may delete the 'basedata' files inside the `./migrations` folder and setup database as explained in [DATABASE_README.md](https://github.com/santhosh7403/axum-session-auth-realworld-app-dioxus-sqlite/blob/main/README_DATABASE.md).
 
 # Sqlite fts5 (full-text search)
 
@@ -183,20 +192,45 @@ The Full-Text Search feature covers three fields from the articles table. If you
 
 # Tailwind CSS
 
-The styling of this application UI uses Tailwind CSS. Tailwind allows you to style your elements with CSS utility classes. The `tailwind.css` file in project root folder links where the source files are located and the `tailwind.css` file in assets folder where the generated output CSS.
+The styling of this application UI uses Tailwind CSS. Tailwind allows you to style your elements with CSS utility classes. The `tailwind.css` file in the project root folder links where the source files are located and the `tailwind.css` file in assets folder where the generated output CSS.
 
-The output tailwind.css is generated from source CSS utility classes using a standalone Tailwind CSS CLI binary. there are other options available; please refer to this [link for other options.](https://dioxuslabs.com/learn/0.7/guides/utilities/tailwind)
+The output tailwind.css is generated from source CSS utility classes using a standalone Tailwind CSS CLI binary.For other options, please refer to this [link for other options.](https://dioxuslabs.com/learn/0.7/guides/utilities/tailwind)
 
 The standalone Tailwind css utility can be downloaded from [here.](https://github.com/tailwindlabs/tailwindcss/releases)
 
 ```
-santhosh@fedora:~/realworld-app-dioxus-sqlite$ ~/Downloads/tailwindcss-linux-x64 -i input.css -o assets/tailwind.css
+santhosh@fedora:~/axum-session-auth-realworld-app-dioxus-sqlite$ ~/Downloads/tailwindcss-linux-x64 -i input.css -o assets/tailwind.css
 ≈ tailwindcss v4.1.17
 ```
-This step is only required if you are making any changes to CSS classes or adding/changing UI elements.
+**Note**: This step is only required if you are making any changes to CSS classes or adding/changing UI elements. Also, as of Dioxus 0.7, DX automatically detects if your project is using TailwindCSS if it finds a file called "tailwind.css" at the root of your project [reference document](https://dioxuslabs.com/learn/0.7/essentials/ui/styling#tailwind).
 
-# Inspiration and Thanks
+## 🏗️ Other Variants
 
-The base of this app is from [ here ](https://github.com/Bechma/realworld-leptos), though there may be other original versions elsewhere; I am not certain.
+If you are looking for this same application with different frameworks or databases, check out these versions:
 
-I initially started this as leptos06 to 08 upgrade of this app, as my learning progressed and want to try out more experiments. The overall user interface changed, incorporating modal windows, Tailwind CSS and FontAwesome icons, re-wired pages, some functionality changes etc. I currently added sqlite supported FTS5 (Full-Text Search) feature to enable a wide search (see the screenshot above). Search results pagination changed to a new way to avoid results page reload and the application is now being ported to Dioxus as the framework.Dark mode toggle with persistent user preferences (theme and items-per-page count stored in database for logged-in users, localStorage for guests)
+| Framework | Database | Auth Type | Repository |
+| :--- | :--- | :--- | :--- |
+| **Dioxus** | SQLite | Session | *This Repository* |
+| **Leptos** | PostgreSQL | Session | [View Repo](https://github.com/santhosh7403/axum-session-auth-realworld-app-leptos-postgres)|
+| **Leptos** | PostgreSQL | JWT | [View Repo](https://github.com/santhosh7403/realworld-app-leptos-axum) |
+| **Leptos** | SQLite | JWT | [View Repo](https://github.com/santhosh7403/realworld-app-leptos-axum-sqlite) |
+| **Dioxus** | SQLite | JWT | [View Repo](https://github.com/santhosh7403/realworld-app-dioxus-sqlite) |
+
+
+## 🙏 Inspiration and Acknowledgements
+
+The foundational structure of this application is derived from the realworld example by [Bechma/realworld-leptos](https://github.com/Bechma/realworld-leptos), with appreciation to any antecedent projects.
+
+This particular version was initiated during the transition from Leptos 0.6 to 0.7 and up as a personal learning exercise. It has since undergone significant experimentation and refinement, including:
+
+*   A complete user interface redesign utilizing tailwindcss and fontawesome icons.
+
+*   Implementation of modal windows and re-wired page navigation.
+
+*   Integration of SQLite FTS5 for comprehensive full-text search capabilities.
+
+*   An updated, non-reloading pagination method for search results.
+
+*   Dark mode styling and user prefernce persistence.
+
+*   Implementation of Session based auth.

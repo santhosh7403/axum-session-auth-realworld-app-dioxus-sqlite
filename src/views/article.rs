@@ -77,7 +77,7 @@ pub async fn delete_comment(id: i32) -> Result<(), ServerFnError> {
         });
     };
 
-    let result = crate::models::Comment::delete(id, logged_user.id)
+    let _result = crate::models::Comment::delete(id, logged_user.id)
         .await
         .map(|_| ())
         .map_err(|x| {

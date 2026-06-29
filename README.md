@@ -26,22 +26,6 @@ This approach is particularly well-suited for traditional web applications and d
 
 I started with the original Dioxus/SQLite implementation and adapted it to use session-based authentication as an exploration of different auth patterns in Rust fullstack applications.
 
-## Modified axum_session Version
-
-**Note**: This repository uses a **modified version** of `axum_session` and `axum_session_sqlx` to optimize database write patterns. The modification throttles frequent writes to the session table, reducing database load and improving performance. The `Cargo.toml` is configured to use this custom branch:
-
-```toml
-axum_session = { git = "https://github.com/santhosh7403/AxumSession.git", branch = "feature/throttle-db-updates", features = ["key-store"], optional = true }
-axum_session_sqlx = { git = "https://github.com/santhosh7403/AxumSession.git", branch = "feature/throttle-db-updates", features = ["sqlite"], optional = true }
-```
-
-If you prefer to use the stable version from crates.io, you can update `Cargo.toml` to:
-```toml
-axum_session = { version = "0.18", features = ["key-store"], optional = true }
-axum_session_sqlx = { version = "0.7", features = ["sqlite"], optional = true }
-```
-
-This modification will be submitted as a PR to the upstream `axum_session` project.
 
 To ensure it runs in a few simple steps, the backend DB is in SQLite ([a practical choice for many apps that don't require heavy write operations](https://dev.to/shayy/everyone-is-wrong-about-sqlite-4gjf)). Interested to see it? Just clone the repo and follow the instructions below.
 
@@ -90,11 +74,13 @@ To get started, you will need `rust` , `dioxus-cli`, `wasm32-unknown-unknown` an
     cargo install cargo-binstall
     ```
 
-4. Install `dioxus-cli` (forcing version 0.6.3, otherwise the latest stable will install). If you encounter any issues, Please refer [here.](https://dioxuslabs.com/learn/0.6/getting_started/#install-the-dioxus-cli)
+4. Install `dioxus-cli`  If you encounter any issues, Please refer [here.](https://dioxuslabs.com/learn/0.6/getting_started/#install-the-dioxus-cli)
 
     ```
     cargo binstall dioxus-cli
     ```
+    > Note: The above command installs the latest stable version of `dioxus-cli`. To install a specific version, use `cargo install dioxus-cli==<version>`.*
+
 
 
 ## Clone
@@ -202,19 +188,22 @@ The standalone Tailwind css utility can be downloaded from [here.](https://githu
 santhosh@fedora:~/axum-session-auth-realworld-app-dioxus-sqlite$ ~/Downloads/tailwindcss-linux-x64 -i input.css -o assets/tailwind.css
 ≈ tailwindcss v4.1.17
 ```
-**Note**: This step is only required if you are making any changes to CSS classes or adding/changing UI elements. Also, as of Dioxus 0.7, DX automatically detects if your project is using TailwindCSS if it finds a file called "tailwind.css" at the root of your project [reference document](https://dioxuslabs.com/learn/0.7/essentials/ui/styling#tailwind).
+> **Note**: This step is only required if you are making any changes to CSS classes or adding/changing UI elements. Also, as of Dioxus 0.7.x, `dx serve` automatically detects if your project is using TailwindCSS if it finds a file called "tailwind.css" at the root of your project [reference document](https://dioxuslabs.com/learn/0.7/essentials/ui/styling#tailwind) and installs it automatically and builds the CSS for you when needed.
 
 ## 🏗️ Other Variants
 
 If you are looking for this same application with different frameworks or databases, check out these versions:
 
-| Framework | Database | Auth Type | Repository |
-| :--- | :--- | :--- | :--- |
-| **Dioxus** | SQLite | Session | *This Repository* |
-| **Leptos** | PostgreSQL | Session | [View Repo](https://github.com/santhosh7403/axum-session-auth-realworld-app-leptos-postgres)|
-| **Leptos** | PostgreSQL | JWT | [View Repo](https://github.com/santhosh7403/realworld-app-leptos-axum) |
-| **Leptos** | SQLite | JWT | [View Repo](https://github.com/santhosh7403/realworld-app-leptos-axum-sqlite) |
-| **Dioxus** | SQLite | JWT | [View Repo](https://github.com/santhosh7403/realworld-app-dioxus-sqlite) |
+| Framework | Database | Auth Type | Auth Crates | Special Feature | Repository |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Dioxus** | SQLite | Session | axum_session, axum_session_auth | | *This Repository* |
+| **Dioxus** | SQLite | Session | tower_sessions, axum_login | superadmin, fine grained authorization | [View Repo](https://github.com/santhosh7403/tower-sessions-axum-login-realworld-app-dioxus-sqlite) |
+| **Dioxus** | SQLite | PASETO | pasetors | superadmin, fine grained authorization | [View Repo](https://github.com/santhosh7403/paseto-auth-realworld-app-dioxus-sqlite) |
+| **Leptos** | PostgreSQL | Session | axum_session, axum_session_auth | | [View Repo](https://github.com/santhosh7403/axum-session-auth-realworld-app-leptos-postgres)|
+| **Leptos** | PostgreSQL | JWT | jsonwebtoken | | [View Repo](https://github.com/santhosh7403/realworld-app-leptos-axum) |
+| **Leptos** | SQLite | JWT | jsonwebtoken | | [View Repo](https://github.com/santhosh7403/realworld-app-leptos-axum-sqlite) |
+| **Dioxus** | SQLite | JWT | jsonwebtoken | | [View Repo](https://github.com/santhosh7403/realworld-app-dioxus-sqlite) |
+
 
 
 ## 🙏 Inspiration and Acknowledgements
@@ -231,6 +220,6 @@ This particular version was initiated during the transition from Leptos 0.6 to 0
 
 *   An updated, non-reloading pagination method for search results.
 
-*   Dark mode styling and user prefernce persistence.
+*   Dark mode styling and user preference persistence.
 
 *   Implementation of Session based auth.

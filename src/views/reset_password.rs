@@ -30,6 +30,7 @@ pub async fn reset_password_1(email: String) -> Result<String, ServerFnError> {
             return Err(ServerFnError::new(err));
         }
         Ok(user) => {
+            #[allow(unused)]
             let creds = EMAIL_CREDS.get_or_init(|| EmailCredentials {
                 email: env::var("MAILER_EMAIL").unwrap(),
                 passwd: env::var("MAILER_PASSWD").unwrap(),

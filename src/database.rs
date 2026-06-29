@@ -13,8 +13,8 @@ pub mod server {
 
         let options = SqliteConnectOptions::from_str(&database_url)
             .expect("invalid database url")
-            .create_if_missing(true)
-            .log_statements(LevelFilter::Info);
+            .create_if_missing(true);
+        // .log_statements(LevelFilter::Info);
         let pool = SqlitePoolOptions::new()
             .max_connections(8)
             .connect_with(options)
